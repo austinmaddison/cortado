@@ -12,7 +12,6 @@ import Foundation
 
     @Test func defaultsMatchSpec() {
         let prefs = Preferences(defaults: makeDefaults())
-        #expect(prefs.activateOnLeftClick == false)
         #expect(prefs.keepDisplayAwake == false)
         #expect(prefs.launchAtLogin == true)
         #expect(prefs.lastUsedDuration == .hours(1))
@@ -22,13 +21,11 @@ import Foundation
         let ud = makeDefaults()
         do {
             let p = Preferences(defaults: ud)
-            p.activateOnLeftClick = true
             p.keepDisplayAwake = true
             p.launchAtLogin = false
             p.lastUsedDuration = .hours(4)
         }
         let reloaded = Preferences(defaults: ud)
-        #expect(reloaded.activateOnLeftClick == true)
         #expect(reloaded.keepDisplayAwake == true)
         #expect(reloaded.launchAtLogin == false)
         #expect(reloaded.lastUsedDuration == .hours(4))

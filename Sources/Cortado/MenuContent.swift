@@ -6,19 +6,12 @@ struct MenuContent: View {
     @Bindable var prefs: Preferences
     let onDurationSelected: (Duration) -> Void
     let onStop: () -> Void
+    let onKeepDisplayAwakeChanged: (Bool) -> Void
     let onLaunchAtLoginChanged: (Bool) -> Void
 
     var body: some View {
         Text(headerText)
             .font(.system(size: 12, weight: .medium))
-
-        if prefs.activateOnLeftClick && !timer.isActive {
-            Divider()
-            Button("⚡ Start now — \(prefs.lastUsedDuration.menuLabel)") {
-                onDurationSelected(prefs.lastUsedDuration)
-            }
-            .keyboardShortcut(.return, modifiers: .command)
-        }
 
         Divider()
 
@@ -35,8 +28,13 @@ struct MenuContent: View {
 
         Divider()
 
-        Toggle("Activate on left-click", isOn: $prefs.activateOnLeftClick)
-        Toggle("Keep display awake too", isOn: $prefs.keepDisplayAwake)
+        Toggle("Keep display awake too", isOn: Binding(
+            get: { prefs.keepDisplayAwake },
+            set: { newValue in
+                prefs.keepDisplayAwake = newValue
+                onKeepDisplayAwakeChanged(newValue)
+            }
+        ))
         Toggle("Launch at login", isOn: Binding(
             get: { prefs.launchAtLogin },
             set: { newValue in

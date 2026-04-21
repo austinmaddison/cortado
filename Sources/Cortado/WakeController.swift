@@ -4,19 +4,19 @@ import Observation
 
 enum AssertionKind: Equatable {
     case preventIdleSystemSleep
-    case noDisplaySleep
+    case preventIdleDisplaySleep
 
     var iokitType: String {
         switch self {
         case .preventIdleSystemSleep: kIOPMAssertPreventUserIdleSystemSleep
-        case .noDisplaySleep: kIOPMAssertionTypeNoDisplaySleep
+        case .preventIdleDisplaySleep: kIOPMAssertPreventUserIdleDisplaySleep
         }
     }
 
     var humanName: String {
         switch self {
         case .preventIdleSystemSleep: "Cortado — keeping system awake"
-        case .noDisplaySleep: "Cortado — keeping display awake"
+        case .preventIdleDisplaySleep: "Cortado — keeping display awake"
         }
     }
 }
@@ -46,17 +46,21 @@ final class IOKitWakeAsserter: WakeAsserting {
 @MainActor
 protocol WakeControlling: AnyObject {
     var isActive: Bool { get }
+    var displayAwake: Bool { get }
     func start(keepDisplayAwake: Bool)
     func stop()
+    func setKeepDisplayAwake(_ keep: Bool)
 }
 
 @MainActor
 @Observable
 final class WakeController: WakeControlling {
     @ObservationIgnored private let asserter: WakeAsserting
-    @ObservationIgnored private var liveIDs: [UInt32] = []
+    @ObservationIgnored private var systemAssertionID: UInt32?
+    @ObservationIgnored private var displayAssertionID: UInt32?
 
-    private(set) var isActive: Bool = false
+    var isActive: Bool { systemAssertionID != nil }
+    var displayAwake: Bool { displayAssertionID != nil }
 
     init(asserter: WakeAsserting = IOKitWakeAsserter()) {
         self.asserter = asserter
@@ -64,28 +68,33 @@ final class WakeController: WakeControlling {
 
     func start(keepDisplayAwake: Bool) {
         guard !isActive else { return }
-        var created: [UInt32] = []
-        if let id = asserter.createAssertion(kind: .preventIdleSystemSleep) {
-            created.append(id)
-        } else {
+        guard let sysID = asserter.createAssertion(kind: .preventIdleSystemSleep) else {
             return
         }
-        if keepDisplayAwake {
-            if let id = asserter.createAssertion(kind: .noDisplaySleep) {
-                created.append(id)
-            } else {
-                asserter.releaseAssertion(id: created[0])
-                return
-            }
+        systemAssertionID = sysID
+        setKeepDisplayAwake(keepDisplayAwake)
+    }
+
+    /// Add or remove the display-sleep assertion while a session is active.
+    /// Safe to call when inactive — becomes a no-op.
+    func setKeepDisplayAwake(_ keep: Bool) {
+        guard isActive else { return }
+        switch (keep, displayAssertionID) {
+        case (true, nil):
+            displayAssertionID = asserter.createAssertion(kind: .preventIdleDisplaySleep)
+        case (false, .some(let id)):
+            asserter.releaseAssertion(id: id)
+            displayAssertionID = nil
+        default:
+            break
         }
-        liveIDs = created
-        isActive = true
     }
 
     func stop() {
         guard isActive else { return }
-        for id in liveIDs { asserter.releaseAssertion(id: id) }
-        liveIDs.removeAll()
-        isActive = false
+        if let id = systemAssertionID { asserter.releaseAssertion(id: id) }
+        if let id = displayAssertionID { asserter.releaseAssertion(id: id) }
+        systemAssertionID = nil
+        displayAssertionID = nil
     }
 }

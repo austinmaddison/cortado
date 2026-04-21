@@ -11,6 +11,7 @@ import Foundation
 
     final class FakeWake: WakeControlling {
         var isActive: Bool = false
+        var displayAwake: Bool = false
         var startCount = 0
         var stopCount = 0
         var lastKeepDisplayAwake: Bool = false
@@ -18,10 +19,16 @@ import Foundation
             startCount += 1
             lastKeepDisplayAwake = keepDisplayAwake
             isActive = true
+            displayAwake = keepDisplayAwake
         }
         func stop() {
             stopCount += 1
             isActive = false
+            displayAwake = false
+        }
+        func setKeepDisplayAwake(_ keep: Bool) {
+            guard isActive else { return }
+            displayAwake = keep
         }
     }
 

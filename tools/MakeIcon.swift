@@ -9,6 +9,20 @@ guard CommandLine.arguments.count == 2 else {
 }
 let outputIcns = URL(fileURLWithPath: CommandLine.arguments[1])
 
+// MARK: - Palette
+
+let cs = CGColorSpaceCreateDeviceRGB()
+func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> CGColor {
+    CGColor(colorSpace: cs, components: [r, g, b, a])!
+}
+
+let bgOuter     = rgb(0.04, 0.02, 0.01)        // near-black rim
+let bgInner     = rgb(0.16, 0.08, 0.04)        // warm espresso at center
+let goldBright  = rgb(0.99, 0.82, 0.36)        // main stroke gold
+let goldGlow    = rgb(1.00, 0.76, 0.32, 0.55)  // warm glow color
+
+// MARK: - Drawing
+
 func renderIcon(size: Int) -> Data {
     let side = CGFloat(size)
     let rep = NSBitmapImageRep(
@@ -25,52 +39,113 @@ func renderIcon(size: Int) -> Data {
         fatalError("No CG context")
     }
 
+    // Background — rounded square with warm radial gradient (dark).
     let corner = side * 0.2237
-    let rect = CGRect(x: 0, y: 0, width: side, height: side)
-    let path = CGPath(roundedRect: rect, cornerWidth: corner, cornerHeight: corner, transform: nil)
-    ctx.addPath(path)
+    ctx.addPath(CGPath(
+        roundedRect: CGRect(x: 0, y: 0, width: side, height: side),
+        cornerWidth: corner, cornerHeight: corner, transform: nil
+    ))
     ctx.clip()
 
-    let space = CGColorSpaceCreateDeviceRGB()
-    let bgColors = [
-        CGColor(red: 0.98, green: 0.92, blue: 0.81, alpha: 1),
-        CGColor(red: 0.86, green: 0.70, blue: 0.50, alpha: 1),
-    ] as CFArray
-    let bg = CGGradient(colorsSpace: space, colors: bgColors, locations: [0, 1])!
-    ctx.drawLinearGradient(bg, start: .zero, end: CGPoint(x: side, y: side), options: [])
-
-    let highlight = CGGradient(
-        colorsSpace: space,
-        colors: [
-            CGColor(red: 1, green: 1, blue: 1, alpha: 0.28),
-            CGColor(red: 1, green: 1, blue: 1, alpha: 0),
-        ] as CFArray,
-        locations: [0, 1]
-    )!
-    ctx.drawLinearGradient(
-        highlight,
-        start: CGPoint(x: 0, y: side),
-        end: CGPoint(x: 0, y: side * 0.55),
-        options: []
+    let bg = CGGradient(colorsSpace: cs, colors: [bgInner, bgOuter] as CFArray, locations: [0, 1])!
+    let c = CGPoint(x: side / 2, y: side / 2)
+    ctx.drawRadialGradient(
+        bg, startCenter: c, startRadius: 0,
+        endCenter: c, endRadius: side * 0.82, options: []
     )
 
-    let symbolPointSize = side * 0.58
-    let config = NSImage.SymbolConfiguration(pointSize: symbolPointSize, weight: .regular)
-        .applying(.init(paletteColors: [
-            NSColor(calibratedRed: 0.26, green: 0.15, blue: 0.08, alpha: 1)
-        ]))
-    guard let symbol = NSImage(systemSymbolName: "cup.and.saucer.fill", accessibilityDescription: nil)?
-        .withSymbolConfiguration(config) else {
-        fatalError("cup.and.saucer.fill unavailable")
+    // All gold strokes share this style.
+    let strokeWidth = size >= 64 ? side * 0.045 : side * 0.060
+    ctx.setLineWidth(strokeWidth)
+    ctx.setLineCap(.round)
+    ctx.setLineJoin(.round)
+    ctx.setStrokeColor(goldBright)
+
+    // Subtle warm glow around the gold strokes. Skip the glow at tiny sizes
+    // where it just muddies the outline.
+    if size >= 64 {
+        ctx.setShadow(offset: .zero, blur: side * 0.015, color: goldGlow)
     }
-    let symbolSize = symbol.size
-    let drawRect = CGRect(
-        x: (side - symbolSize.width) / 2,
-        y: (side - symbolSize.height) / 2 - side * 0.02,
-        width: symbolSize.width,
-        height: symbolSize.height
+
+    // --- Geometry (y-up coordinates) -----------------------------------
+    // "Top" visually = larger Y. "Bottom" visually = smaller Y.
+    let centerX   = side * 0.48          // slightly left, leaves room for handle
+    let rimY      = side * 0.56          // flat top of cup, just above vertical middle
+    let bowlY     = side * 0.28          // lowest point of cup bowl
+    let halfW     = side * 0.21          // half-width of the cup at the rim
+
+    // --- Cup bowl (curve from left-rim down and back up to right-rim) ---
+    let bowl = CGMutablePath()
+    bowl.move(to: CGPoint(x: centerX - halfW, y: rimY))
+    bowl.addCurve(
+        to: CGPoint(x: centerX + halfW, y: rimY),
+        control1: CGPoint(x: centerX - halfW * 0.85, y: bowlY - side * 0.03),
+        control2: CGPoint(x: centerX + halfW * 0.85, y: bowlY - side * 0.03)
     )
-    symbol.draw(in: drawRect)
+    ctx.addPath(bowl)
+    ctx.strokePath()
+
+    // --- Rim (flat top connecting the two bowl endpoints) ---
+    ctx.move(to: CGPoint(x: centerX - halfW, y: rimY))
+    ctx.addLine(to: CGPoint(x: centerX + halfW, y: rimY))
+    ctx.strokePath()
+
+    // --- Inner rim detail (short line parallel to the rim, below it) ---
+    let innerRimY = rimY - side * 0.050
+    ctx.move(to: CGPoint(x: centerX - halfW * 0.86, y: innerRimY))
+    ctx.addLine(to: CGPoint(x: centerX + halfW * 0.86, y: innerRimY))
+    ctx.strokePath()
+
+    // --- Handle (D curve on the right, attached high on the cup) ---
+    let handleAttachX = centerX + halfW * 0.92
+    let handleTopY    = rimY - side * 0.03
+    let handleBotY    = rimY - side * 0.20
+    let handleBulge   = side * 0.12
+    let handle = CGMutablePath()
+    handle.move(to: CGPoint(x: handleAttachX, y: handleTopY))
+    handle.addCurve(
+        to: CGPoint(x: handleAttachX, y: handleBotY),
+        control1: CGPoint(x: handleAttachX + handleBulge, y: handleTopY),
+        control2: CGPoint(x: handleAttachX + handleBulge, y: handleBotY)
+    )
+    ctx.addPath(handle)
+    ctx.strokePath()
+
+    // --- Saucer (shallow arc below the cup) ---
+    let saucerY     = bowlY - side * 0.045
+    let saucerHalf  = halfW * 1.25
+    let saucer = CGMutablePath()
+    saucer.move(to: CGPoint(x: centerX - saucerHalf, y: saucerY))
+    saucer.addCurve(
+        to: CGPoint(x: centerX + saucerHalf, y: saucerY),
+        control1: CGPoint(x: centerX - saucerHalf * 0.55, y: saucerY - side * 0.055),
+        control2: CGPoint(x: centerX + saucerHalf * 0.55, y: saucerY - side * 0.055)
+    )
+    ctx.addPath(saucer)
+    ctx.strokePath()
+
+    // --- Steam wisps (three gentle S-curves above the cup) ---
+    // One cubic Bezier per wisp, with small horizontal sway so the curves
+    // look like rising steam but never cross one another.
+    let steamBottom = rimY + side * 0.065
+    let steamTop    = rimY + side * 0.28
+    let sway        = side * 0.035  // small amplitude — keeps wisps separate
+    let steamPositions: [(x: CGFloat, dir: CGFloat)] = [
+        (centerX - side * 0.115,  1),  // left wisp sways right at bottom, left at top
+        (centerX + side * 0.005, -1),  // center wisp opposite direction
+        (centerX + side * 0.125,  1),  // right wisp matches left
+    ]
+    for s in steamPositions {
+        let wisp = CGMutablePath()
+        wisp.move(to: CGPoint(x: s.x, y: steamBottom))
+        wisp.addCurve(
+            to: CGPoint(x: s.x, y: steamTop),
+            control1: CGPoint(x: s.x + sway * s.dir,      y: steamBottom + (steamTop - steamBottom) * 0.25),
+            control2: CGPoint(x: s.x - sway * s.dir,      y: steamBottom + (steamTop - steamBottom) * 0.75)
+        )
+        ctx.addPath(wisp)
+        ctx.strokePath()
+    }
 
     NSGraphicsContext.restoreGraphicsState()
 
@@ -80,14 +155,13 @@ func renderIcon(size: Int) -> Data {
     return png
 }
 
+// MARK: - Iconset assembly
+
 let tempDir = FileManager.default.temporaryDirectory
     .appendingPathComponent("cortado-icon-\(UUID().uuidString).iconset")
 try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
 
-struct IconSpec {
-    let fileName: String
-    let size: Int
-}
+struct IconSpec { let fileName: String; let size: Int }
 let specs: [IconSpec] = [
     .init(fileName: "icon_16x16.png",       size: 16),
     .init(fileName: "icon_16x16@2x.png",    size: 32),

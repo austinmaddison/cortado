@@ -5,41 +5,31 @@ import Observation
 final class Preferences {
     @ObservationIgnored private let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-        defaults.register(defaults: [
-            Key.activateOnLeftClick: false,
-            Key.keepDisplayAwake: false,
-            Key.launchAtLogin: true,
-        ])
-    }
-
-    var activateOnLeftClick: Bool {
-        get { defaults.bool(forKey: Key.activateOnLeftClick) }
-        set { defaults.set(newValue, forKey: Key.activateOnLeftClick) }
-    }
-
     var keepDisplayAwake: Bool {
-        get { defaults.bool(forKey: Key.keepDisplayAwake) }
-        set { defaults.set(newValue, forKey: Key.keepDisplayAwake) }
+        didSet { defaults.set(keepDisplayAwake, forKey: Key.keepDisplayAwake) }
     }
 
     var launchAtLogin: Bool {
-        get { defaults.bool(forKey: Key.launchAtLogin) }
-        set { defaults.set(newValue, forKey: Key.launchAtLogin) }
+        didSet { defaults.set(launchAtLogin, forKey: Key.launchAtLogin) }
     }
 
     var lastUsedDuration: Duration {
-        get {
-            guard let data = defaults.data(forKey: Key.lastUsedDuration),
-                  let d = try? JSONDecoder().decode(Duration.self, from: data)
-            else { return .hours(1) }
-            return d
+        didSet {
+            if let data = try? JSONEncoder().encode(lastUsedDuration) {
+                defaults.set(data, forKey: Key.lastUsedDuration)
+            }
         }
-        set {
-            guard let data = try? JSONEncoder().encode(newValue) else { return }
-            defaults.set(data, forKey: Key.lastUsedDuration)
-        }
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        defaults.register(defaults: [
+            Key.keepDisplayAwake: false,
+            Key.launchAtLogin: true,
+        ])
+        self.keepDisplayAwake = defaults.bool(forKey: Key.keepDisplayAwake)
+        self.launchAtLogin = defaults.bool(forKey: Key.launchAtLogin)
+        self.lastUsedDuration = Self.loadLastUsedDuration(from: defaults) ?? .hours(1)
     }
 
     func rememberLastUsed(_ duration: Duration) {
@@ -47,8 +37,12 @@ final class Preferences {
         lastUsedDuration = duration
     }
 
+    private static func loadLastUsedDuration(from defaults: UserDefaults) -> Duration? {
+        guard let data = defaults.data(forKey: Key.lastUsedDuration) else { return nil }
+        return try? JSONDecoder().decode(Duration.self, from: data)
+    }
+
     private enum Key {
-        static let activateOnLeftClick = "activateOnLeftClick"
         static let keepDisplayAwake = "keepDisplayAwake"
         static let launchAtLogin = "launchAtLogin"
         static let lastUsedDuration = "lastUsedDuration"

@@ -25,6 +25,7 @@ struct CortadoApp: App {
                 prefs: prefs,
                 onDurationSelected: handleDuration,
                 onStop: { timer.stop() },
+                onKeepDisplayAwakeChanged: { wake.setKeepDisplayAwake($0) },
                 onLaunchAtLoginChanged: { LoginItem.setEnabled($0) }
             )
         } label: {
