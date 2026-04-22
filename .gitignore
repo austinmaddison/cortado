@@ -2,5 +2,6 @@
 .swiftpm/
 .DS_Store
 build/
+release/
 *.xcodeproj/
 Package.resolved
