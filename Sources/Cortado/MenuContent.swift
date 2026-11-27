@@ -1,9 +1,11 @@
 import SwiftUI
 import AppKit
+import CoreGraphics
 
 struct MenuContent: View {
     @Bindable var timer: TimerModel
     @Bindable var prefs: Preferences
+    let jiggler: JiggleController
     let onDurationSelected: (Duration) -> Void
     let onStop: () -> Void
     let onKeepDisplayAwakeChanged: (Bool) -> Void
@@ -28,6 +30,10 @@ struct MenuContent: View {
 
         Divider()
 
+        jiggleMenu
+
+        Divider()
+
         Toggle("Keep display awake too", isOn: Binding(
             get: { prefs.keepDisplayAwake },
             set: { newValue in
@@ -45,8 +51,54 @@ struct MenuContent: View {
 
         Divider()
 
-        Button("Quit Cortado") { NSApplication.shared.terminate(nil) }
+        Button("Quit Cortado") {
+            jiggler.stop()
+            NSApplication.shared.terminate(nil)
+        }
             .keyboardShortcut("q", modifiers: .command)
+    }
+
+    private var jiggleMenu: some View {
+        Menu("Mouse Jiggler") {
+            if jiggler.isActive {
+                if jiggler.status != .running { Text(jiggler.status.rawValue) }
+                Button("Stop Jiggling") { jiggler.stop() }
+            } else {
+                if !CGPreflightPostEventAccess() { Text("Accessibility permission required") }
+                Button("Start Jiggling") {
+                    if CGPreflightPostEventAccess() || CGRequestPostEventAccess() {
+                        jiggler.start(prefs: prefs)
+                    }
+                }
+            }
+
+            Divider()
+
+            Picker("Interval", selection: $prefs.jiggleInterval) {
+                ForEach(Preferences.jiggleIntervals, id: \.self) { seconds in
+                    Text("\(seconds) seconds").tag(seconds)
+                }
+            }
+            .disabled(jiggler.isActive)
+            Picker("Distance", selection: $prefs.jiggleDistance) {
+                ForEach(Preferences.jiggleDistances, id: \.self) { points in
+                    Text(points == 1 ? "1 point" : "\(points) points").tag(points)
+                }
+            }
+            .disabled(jiggler.isActive)
+            Picker("Session Duration", selection: $prefs.jiggleDuration) {
+                ForEach(Duration.allPresets, id: \.self) { duration in
+                    Text(duration.menuLabel).tag(duration)
+                }
+            }
+            .disabled(jiggler.isActive)
+
+            Button("Open Accessibility Settings…") {
+                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+                    NSWorkspace.shared.open(url)
+                }
+            }
+        }
     }
 
     private var headerText: String {

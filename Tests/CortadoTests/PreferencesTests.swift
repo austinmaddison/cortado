@@ -15,6 +15,9 @@ import Foundation
         #expect(prefs.keepDisplayAwake == false)
         #expect(prefs.launchAtLogin == true)
         #expect(prefs.lastUsedDuration == .hours(1))
+        #expect(prefs.jiggleInterval == 30)
+        #expect(prefs.jiggleDistance == 2)
+        #expect(prefs.jiggleDuration == .indefinite)
     }
 
     @Test func valuesPersist() {
@@ -24,11 +27,17 @@ import Foundation
             p.keepDisplayAwake = true
             p.launchAtLogin = false
             p.lastUsedDuration = .hours(4)
+            p.jiggleInterval = 10
+            p.jiggleDistance = 5
+            p.jiggleDuration = .minutes(30)
         }
         let reloaded = Preferences(defaults: ud)
         #expect(reloaded.keepDisplayAwake == true)
         #expect(reloaded.launchAtLogin == false)
         #expect(reloaded.lastUsedDuration == .hours(4))
+        #expect(reloaded.jiggleInterval == 10)
+        #expect(reloaded.jiggleDistance == 5)
+        #expect(reloaded.jiggleDuration == .minutes(30))
     }
 
     @Test func lastUsedDurationRejectsIndefinite() {

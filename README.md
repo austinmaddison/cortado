@@ -4,7 +4,7 @@
 
 # Cortado
 
-**A tiny macOS menu bar app that keeps your Mac awake.**
+**A native macOS menu bar app for sleep prevention and mouse jiggling.**
 
 Pick a duration, hit go. Cortado prevents idle sleep so your uploads, downloads,
 and long-running AI jobs keep working while you step away from the keyboard.
@@ -12,7 +12,6 @@ and long-running AI jobs keep working while you step away from the keyboard.
 [![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?style=flat-square&logo=apple&logoColor=white)](https://support.apple.com/macos)
 [![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white)](https://swift.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3178C6?style=flat-square)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-26%20passing-brightgreen?style=flat-square)](Tests)
 
 </div>
 
@@ -25,34 +24,33 @@ and long-running AI jobs keep working while you step away from the keyboard.
 - **Keep the display awake too** (optional toggle, live — flip it any time during a session).
 - **Launch at login** — on by default; uncheck in the menu to turn off.
 - **Keyboard shortcuts** — ⌘0–⌘8 for durations, ⌘. to stop, ⌘Q to quit.
-- **Zero permissions** — no notifications, no network, no accessibility, no data collection, no sandbox.
+- **Mouse jiggler** — choose an interval, distance, and duration. Jiggling pauses during input and on the lock screen.
+- **Accessibility on demand** — required for jiggling. Sleep prevention works without it.
 - **Tiny and native** — one Swift Package, no third-party dependencies, universal binary (Apple Silicon + Intel).
 
 ## Why another one?
 
 macOS already ships `caffeinate(1)`. It's great, except you have to open Terminal, remember the flags, and remember to kill it. Cortado wraps the same underlying API (`IOPMAssertionCreateWithName`) in a menu bar that's faster to reach than your shell alias — and it shows you how much time is left.
 
-Inspired by [Lungo](https://sindresorhus.com/lungo) and the original [Caffeine](https://web.archive.org/web/*/lightheadsw.com/caffeine/). Intentionally smaller than either — no preferences window, no custom durations, no automations. One menu, one job.
+Inspired by [Lungo](https://sindresorhus.com/lungo) and the original [Caffeine](https://web.archive.org/web/*/lightheadsw.com/caffeine/).
 
 ## Install
 
 ### Build from source (one command)
 
 ```sh
-git clone https://github.com/moghtaderi/cortado.git
+git clone https://github.com/austinmaddison/cortado.git
 cd cortado
 ./build.sh
 ```
 
 This produces `build/Cortado.app`. Drag it to `/Applications` and open it once from Finder (right-click → Open the first time, because it's ad-hoc signed).
 
-### Prebuilt release
-
-Grab the latest `.app` from the [Releases](https://github.com/moghtaderi/cortado/releases) page. Same right-click-Open-first-time caveat.
+The script defaults to ad-hoc signing. Set `CODESIGN_IDENTITY` to a local signing identity to maintain a consistent signing identity across builds. macOS may require a new Accessibility grant after an ad-hoc rebuild or move.
 
 ## Usage
 
-Click the ☕ in your menu bar. Pick a duration. That's the whole manual.
+Click the cup in your menu bar and pick a duration to prevent sleep.
 
 | Action              | Shortcut |
 | ------------------- | -------- |
@@ -76,6 +74,12 @@ pmset -g assertions | grep Cortado
 
 You'll see `PreventUserIdleSystemSleep` (always) and, if you've enabled "Keep display awake too", also `PreventUserIdleDisplaySleep`.
 
+### Mouse jiggler
+
+Open **Mouse Jiggler** in the same menu. Choose an interval (5 seconds to 5 minutes), distance (1–20 screen points), and session duration, then select **Start Jiggling**. On first use, approve Cortado in System Settings under **Privacy & Security → Accessibility**. Use **Open Accessibility Settings…** in the menu to find that pane, then select **Start Jiggling** again after granting access.
+
+You can start and stop sleep prevention and jiggling independently. A due jiggle waits for the mouse buttons to be released, at least three seconds of input idle time, and an unlocked session. Finite sessions keep counting while paused. Settings persist across launches and apply to the next jiggling session.
+
 ## How it works
 
 Cortado uses Apple's [`IOPMAssertionCreateWithName`](https://developer.apple.com/documentation/iokit/1557134-iopmassertioncreatewithname) — the same API that `caffeinate(1)` calls internally. Two assertion types are used:
@@ -91,7 +95,7 @@ If Cortado crashes or is force-quit, macOS automatically releases its assertions
 
 ```sh
 swift build            # debug build
-swift test             # 26 unit tests
+swift test             # run the unit tests
 swift run Cortado      # run unbundled (useful while iterating)
 ./build.sh             # build the real Cortado.app
 ```
@@ -108,6 +112,8 @@ Sources/Cortado/
   LoginItem.swift       # SMAppService wrapper
   MenuBarLabel.swift    # menu-bar icon + countdown view
   MenuContent.swift     # the dropdown menu
+  JiggleController.swift # independent session scheduling and pause rules
+  MouseJiggleInput.swift # native HID activity and Core Graphics events
 Resources/Info.plist    # LSUIElement, bundle metadata
 tools/MakeIcon.swift    # generates AppIcon.icns from Core Graphics
 ```
@@ -135,6 +141,8 @@ Good first-issue candidates:
 
 ## Credits
 
+- Cortado was created by [Reza Moghtaderi](https://github.com/moghtaderi/cortado).
+- The cursor nudge and HID idle sampling are adapted from [AlwaysJiggle](https://github.com/ncesar/alwaysjiggle) by César Nascimento. See [third-party notices](THIRD-PARTY-NOTICES).
 - Inspired by [Lungo](https://sindresorhus.com/lungo) by Sindre Sorhus.
 - Icon concept supplied by [@moghtaderi](https://github.com/moghtaderi), redrawn in Core Graphics so it stays crisp at every size from 16×16 to 1024×1024.
 

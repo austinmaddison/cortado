@@ -7,6 +7,7 @@ struct CortadoApp: App {
     @State private var prefs: Preferences
     @State private var wake: WakeController
     @State private var timer: TimerModel
+    @State private var jiggler = JiggleController()
 
     init() {
         let prefs = Preferences()
@@ -23,6 +24,7 @@ struct CortadoApp: App {
             MenuContent(
                 timer: timer,
                 prefs: prefs,
+                jiggler: jiggler,
                 onDurationSelected: handleDuration,
                 onStop: { timer.stop() },
                 onKeepDisplayAwakeChanged: { wake.setKeepDisplayAwake($0) },
@@ -32,7 +34,8 @@ struct CortadoApp: App {
             MenuBarLabel(
                 isActive: timer.isActive,
                 remainingSeconds: timer.remainingSeconds,
-                isIndefinite: timer.isActive && timer.activeDuration == .indefinite
+                isIndefinite: timer.isActive && timer.activeDuration == .indefinite,
+                jiggleStatus: jiggler.status
             )
         }
         .menuBarExtraStyle(.menu)

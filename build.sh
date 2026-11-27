@@ -22,12 +22,13 @@ mkdir -p "$MACOS" "$RESOURCES"
 
 cp "$BIN_PATH/$APP_NAME" "$MACOS/$APP_NAME"
 cp "$ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"
+cp "$ROOT/LICENSE" "$ROOT/THIRD-PARTY-NOTICES" "$RESOURCES/"
 
 echo ">> rendering AppIcon.icns"
 "$ROOT/tools/MakeIcon.swift" "$RESOURCES/AppIcon.icns"
 
-echo ">> ad-hoc codesigning"
-codesign --force --deep --sign - "$APP_BUNDLE"
+echo ">> codesigning"
+codesign --force --sign "${CODESIGN_IDENTITY:--}" "$APP_BUNDLE"
 
 echo ""
 echo "Built: $APP_BUNDLE"

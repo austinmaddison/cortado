@@ -4,6 +4,7 @@ struct MenuBarLabel: View {
     let isActive: Bool
     let remainingSeconds: Int?
     let isIndefinite: Bool
+    let jiggleStatus: JiggleController.Status
 
     var body: some View {
         HStack(spacing: 4) {
@@ -11,6 +12,10 @@ struct MenuBarLabel: View {
             if let label = trailingLabel {
                 Text(label)
                     .font(.system(size: 12, weight: .medium, design: .rounded).monospacedDigit())
+            }
+            if jiggleStatus != .stopped {
+                Image(systemName: jiggleStatus == .running ? "cursorarrow" : "pause.fill")
+                    .accessibilityLabel(jiggleStatus == .running ? "Mouse jiggler on" : "Mouse jiggler paused")
             }
         }
     }
