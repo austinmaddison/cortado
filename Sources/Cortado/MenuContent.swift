@@ -30,7 +30,22 @@ struct MenuContent: View {
 
         Divider()
 
-        jiggleMenu
+        Toggle("Mouse Jiggling", isOn: Binding(
+            get: { jiggler.isActive },
+            set: { enabled in
+                if !enabled {
+                    jiggler.stop()
+                } else if CGPreflightPostEventAccess() || CGRequestPostEventAccess() {
+                    jiggler.start(prefs: prefs)
+                }
+            }
+        ))
+        if jiggler.isActive && jiggler.status != .running {
+            Text(jiggler.status.rawValue)
+        } else if !jiggler.isActive && !CGPreflightPostEventAccess() {
+            Text("Accessibility permission required for jiggling")
+        }
+        jiggleSettings
 
         Divider()
 
@@ -58,22 +73,8 @@ struct MenuContent: View {
             .keyboardShortcut("q", modifiers: .command)
     }
 
-    private var jiggleMenu: some View {
-        Menu("Mouse Jiggler") {
-            if jiggler.isActive {
-                if jiggler.status != .running { Text(jiggler.status.rawValue) }
-                Button("Stop Jiggling") { jiggler.stop() }
-            } else {
-                if !CGPreflightPostEventAccess() { Text("Accessibility permission required") }
-                Button("Start Jiggling") {
-                    if CGPreflightPostEventAccess() || CGRequestPostEventAccess() {
-                        jiggler.start(prefs: prefs)
-                    }
-                }
-            }
-
-            Divider()
-
+    private var jiggleSettings: some View {
+        Menu("Mouse Jiggler Settings") {
             Picker("Interval", selection: $prefs.jiggleInterval) {
                 ForEach(Preferences.jiggleIntervals, id: \.self) { seconds in
                     Text("\(seconds) seconds").tag(seconds)
