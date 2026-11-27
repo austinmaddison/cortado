@@ -76,9 +76,11 @@ You'll see `PreventUserIdleSystemSleep` (always) and, if you've enabled "Keep di
 
 ### Mouse jiggler
 
-Open **Mouse Jiggler Settings** in the same menu. Choose an interval (5 seconds to 5 minutes), distance (1–20 screen points), and session duration, then turn on **Mouse Jiggling**. On first use, approve Cortado in System Settings under **Privacy & Security → Accessibility**. Use **Open Accessibility Settings…** in the menu to find that pane, then turn on **Mouse Jiggling** after granting access.
+Turn on **Mouse Jiggling** in the menu. The first nudge happens after three idle seconds. By default, Cortado then nudges the cursor five screen points every 15 seconds for one hour. Change those settings under **Mouse Jiggler Settings** before starting a session.
 
-You can start and stop sleep prevention and jiggling independently. A due jiggle waits for the mouse buttons to be released, at least three seconds of input idle time, and an unlocked session. Finite sessions keep counting while paused. Settings persist across launches and apply to the next jiggling session.
+If Cortado needs Accessibility access, the toggle stays on and opens **Privacy & Security → Accessibility**. Enable Cortado there, or add `/Applications/Cortado.app` with the **+** button. If macOS rejects an existing grant after an ad-hoc update, remove the old Cortado entry and add the installed copy again. The session starts automatically once access is available.
+
+You can start and stop sleep prevention and jiggling independently. A due jiggle waits for released mouse buttons, three seconds of input idle time, and an unlocked session. Once started, finite sessions keep counting while paused. Settings persist across launches.
 
 ## How it works
 

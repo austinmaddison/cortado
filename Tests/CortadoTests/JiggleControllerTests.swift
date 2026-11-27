@@ -12,17 +12,25 @@ import Testing
         input.cursor = CGPoint(x: 98, y: 50)
         controller.start(prefs: prefs)
 
-        time.elapsed = 4
+        time.elapsed = 2
         controller.tick()
         #expect(input.moves.isEmpty)
 
-        time.elapsed = 5
+        time.elapsed = 3
         controller.tick()
         #expect(input.moves == [CGPoint(x: 88, y: 50)])
-        time.elapsed = 5.12
+        time.elapsed = 3.12
         input.idleSeconds = 0.11
         controller.finishMove()
         #expect(input.moves == [CGPoint(x: 88, y: 50), CGPoint(x: 98, y: 50)])
+
+        input.idleSeconds = 10
+        time.elapsed = 7
+        controller.tick()
+        #expect(input.moves.count == 2)
+        time.elapsed = 8
+        controller.tick()
+        #expect(input.moves.count == 3)
     }
 
     @Test func waitsForIdleAndUnlockAndExpiresWhileLocked() {
@@ -58,16 +66,23 @@ import Testing
         #expect(input.moves.count == 1)
     }
 
-    @Test func accessibilityDenialAndRevocationBlockPosting() {
+    @Test func waitsForAccessibilityAndPausesAfterRevocation() {
         let (controller, input, time, prefs) = fixture()
         defer { controller.stop() }
+        prefs.jiggleDuration = .minutes(10)
         input.hasAccess = false
         controller.start(prefs: prefs)
-        #expect(controller.status == .stopped)
+        time.elapsed = 700
+        controller.tick()
+        #expect(controller.status == .permission)
+        #expect(input.moves.isEmpty)
 
         input.hasAccess = true
-        controller.start(prefs: prefs)
-        time.elapsed = 30
+        controller.tick()
+        #expect(controller.status == .running)
+        #expect(input.moves.isEmpty)
+
+        time.elapsed = 703
         input.hasAccess = false
         controller.tick()
         #expect(controller.status == .permission)

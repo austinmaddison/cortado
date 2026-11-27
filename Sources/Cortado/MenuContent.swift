@@ -33,10 +33,13 @@ struct MenuContent: View {
         Toggle("Mouse Jiggling", isOn: Binding(
             get: { jiggler.isActive },
             set: { enabled in
-                if !enabled {
-                    jiggler.stop()
-                } else if CGPreflightPostEventAccess() || CGRequestPostEventAccess() {
+                if enabled {
                     jiggler.start(prefs: prefs)
+                    if jiggler.status == .permission {
+                        openAccessibilitySettings()
+                    }
+                } else {
+                    jiggler.stop()
                 }
             }
         ))
@@ -95,10 +98,14 @@ struct MenuContent: View {
             .disabled(jiggler.isActive)
 
             Button("Open Accessibility Settings…") {
-                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-                    NSWorkspace.shared.open(url)
-                }
+                openAccessibilitySettings()
             }
+        }
+    }
+
+    private func openAccessibilitySettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
         }
     }
 

@@ -5,6 +5,8 @@ import Observation
 final class Preferences {
     static let jiggleIntervals = [5, 10, 15, 30, 60, 120, 300]
     static let jiggleDistances = [1, 2, 5, 10, 20]
+    private static let defaultJiggleInterval = 15
+    private static let defaultJiggleDistance = 5
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -45,19 +47,19 @@ final class Preferences {
         defaults.register(defaults: [
             Key.keepDisplayAwake: false,
             Key.launchAtLogin: true,
-            Key.jiggleInterval: 30,
-            Key.jiggleDistance: 2,
+            Key.jiggleInterval: Self.defaultJiggleInterval,
+            Key.jiggleDistance: Self.defaultJiggleDistance,
         ])
         self.keepDisplayAwake = defaults.bool(forKey: Key.keepDisplayAwake)
         self.launchAtLogin = defaults.bool(forKey: Key.launchAtLogin)
         self.lastUsedDuration = Self.loadLastUsedDuration(from: defaults) ?? .hours(1)
         let interval = defaults.integer(forKey: Key.jiggleInterval)
         let distance = defaults.integer(forKey: Key.jiggleDistance)
-        self.jiggleInterval = Self.jiggleIntervals.contains(interval) ? interval : 30
-        self.jiggleDistance = Self.jiggleDistances.contains(distance) ? distance : 2
+        self.jiggleInterval = Self.jiggleIntervals.contains(interval) ? interval : Self.defaultJiggleInterval
+        self.jiggleDistance = Self.jiggleDistances.contains(distance) ? distance : Self.defaultJiggleDistance
         let duration = defaults.data(forKey: Key.jiggleDuration)
             .flatMap { try? JSONDecoder().decode(Duration.self, from: $0) }
-        self.jiggleDuration = duration.flatMap { Duration.allPresets.contains($0) ? $0 : nil } ?? .indefinite
+        self.jiggleDuration = duration.flatMap { Duration.allPresets.contains($0) ? $0 : nil } ?? .hours(1)
     }
 
     func rememberLastUsed(_ duration: Duration) {

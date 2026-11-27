@@ -15,9 +15,9 @@ import Foundation
         #expect(prefs.keepDisplayAwake == false)
         #expect(prefs.launchAtLogin == true)
         #expect(prefs.lastUsedDuration == .hours(1))
-        #expect(prefs.jiggleInterval == 30)
-        #expect(prefs.jiggleDistance == 2)
-        #expect(prefs.jiggleDuration == .indefinite)
+        #expect(prefs.jiggleInterval == 15)
+        #expect(prefs.jiggleDistance == 5)
+        #expect(prefs.jiggleDuration == .hours(1))
     }
 
     @Test func valuesPersist() {

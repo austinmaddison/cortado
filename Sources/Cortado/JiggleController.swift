@@ -34,7 +34,8 @@ final class JiggleController {
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var returnTask: Task<Void, Never>?
     @ObservationIgnored private var pendingMove: (origin: CGPoint, target: CGPoint, beganAt: TimeInterval)?
-    @ObservationIgnored private var endDate: Date?
+    @ObservationIgnored private var startedAt: Date?
+    @ObservationIgnored private var sessionSeconds: TimeInterval?
     @ObservationIgnored private var nextMove: TimeInterval = 0
     @ObservationIgnored private var interval: TimeInterval = 0
     @ObservationIgnored private var distance: CGFloat = 0
@@ -47,12 +48,11 @@ final class JiggleController {
     }
 
     func start(prefs: Preferences) {
-        guard !isActive, input.hasAccess else { return }
-        let now = clock.now
-        endDate = prefs.jiggleDuration.seconds.map { now.addingTimeInterval($0) }
+        guard !isActive else { return }
+        startedAt = nil
+        sessionSeconds = prefs.jiggleDuration.seconds
         interval = TimeInterval(prefs.jiggleInterval)
         distance = CGFloat(prefs.jiggleDistance)
-        nextMove = uptime() + interval
         status = .running
         tick()
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] timer in
@@ -77,18 +77,22 @@ final class JiggleController {
     func tick() {
         guard isActive else { return }
         let now = clock.now
-        if let endDate, now >= endDate {
+        if let startedAt, let sessionSeconds, now.timeIntervalSince(startedAt) >= sessionSeconds {
             stop()
             return
         }
 
+        guard input.hasAccess else {
+            status = .permission
+            return
+        }
         guard input.sessionIsUnlocked else {
             status = .locked
             return
         }
-        guard input.hasAccess else {
-            status = .permission
-            return
+        if startedAt == nil {
+            startedAt = now
+            nextMove = uptime() + 3
         }
         // A posted movement resets HIDIdleTime. The minimum interval exceeds
         // the idle threshold, so the next due check measures subsequent input.
